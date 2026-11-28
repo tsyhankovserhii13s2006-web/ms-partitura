@@ -340,6 +340,22 @@ body.nosched #ev .sched{display:none}
 #shotBox .shnx .ic.inst{width:20px;height:20px}
 #shotBox .shnx .soon{color:var(--live);font-weight:700}
 #shotBox .sz{display:inline-block;font-weight:800;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--hi);color:#000;letter-spacing:.3px}
+#shotBox .shtop{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#shotBox .shtop h3{margin:0;flex:1}
+#shotBox .shtop .seg button,#shotBox .shtop #shEdit{height:26px;font-size:12px;padding:0 9px}
+#shotBox .sz.cam{background:var(--live);color:#fff}
+#shotBox .shcan{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12.5px}
+#shotBox .shcan:empty{display:none}
+#shotBox .chip{display:inline-flex;align-items:center;gap:5px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:2px 7px 2px 3px}
+#shotBox .chip.fresh{border-color:var(--hi)}
+#shotBox .chip .ic.inst{width:22px;height:22px}
+dialog#dlg.wide{max-width:900px}
+.plWrap{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.plT{width:100%;border-collapse:collapse;font-size:14px}
+.plT th{position:sticky;top:0;background:var(--panel2);text-align:left;padding:6px 8px;font-weight:600;color:var(--dim)}
+.plT td{padding:4px 6px;border-top:1px solid var(--line)}
+.plT input,.plT select{width:100%;height:32px}
+.plT input.plBar{width:70px}
 #shotBox.soon{border-color:var(--live);box-shadow:0 0 0 3px color-mix(in srgb,var(--live) 18%,transparent)}
 </style>
 </head>
@@ -500,7 +516,7 @@ body.nosched #ev .sched{display:none}
         <div id="pageBox"><span class="muted">Нет нот</span><button id="btnZoom" class="sm zoomBtn" title="Крупно: только текущая строка нот">Строка</button><div id="barHL"></div><div class="pg" id="pgLbl"></div><div class="pp" id="pgProg"></div><button id="btnFitW" class="sm fitBtn" title="Вернуть ширину нот как было">↺ ширина</button></div>
         <div id="split" title="Потяни, чтобы сделать ноты шире или уже. Двойной клик — как было"><i></i></div>
         <div class="side">
-          <div class="box shot" id="shotBox" style="display:none"><div class="shtop"><h3>Ракурс · ИИ</h3></div><div class="shnow" id="shotNow"></div><div class="shnx" id="shotNext"></div></div>
+          <div class="box shot" id="shotBox" style="display:none"><div class="shtop"><h3 id="shotH">Ракурс · ИИ</h3><div class="seg"><button id="shAi" class="act">ИИ</button><button id="shMine">Мой план</button></div><button id="shEdit" class="ghost" title="Расписать камеры по тактам">✎ План</button></div><div class="shnow" id="shotNow"></div><div class="shnx" id="shotNext"></div><div class="shcan" id="shotCan"></div></div>
           <div class="box now"><h3>Сейчас играют</h3><div class="secs" id="nowSecs"></div></div>
           <div class="box nx"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Далее</h3><div class="cd" id="cd"></div></div><div class="secs" id="nextSecs"></div></div>
           <div class="box" style="flex:1;overflow:auto"><h3>Потом</h3><div id="later" style="font-size:13.5px"></div></div>

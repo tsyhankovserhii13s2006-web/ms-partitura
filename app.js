@@ -1257,22 +1257,98 @@ function shotsOf(p) {
     if (P && P.sz === "КП" && s.sz === "КП" && s.k === "inst" && P.k !== "cond") { s.sz = "СП"; s.t = s.t.replace("Крупно: ", "Средний: "); }
     s.tr = s.hit || (P && P.hit) ? "склейка" : i === 0 || s.bpm < 72 || s.soft ? "наплыв" : "склейка";
   });
+  ext.forEach(s => s.cam = camOf(s));
   p._shots = ext; p._shotsFor = p.cues; return ext;
 }
+// К1 общий, К2 дирижёр, К3 струнные/солисты, К4 духовые/ударные, К5 хор
+function camOf(s) {
+  if (s.k === "cond") return "К2"; if (s.k === "all" || s.k === "orch") return "К1"; if (s.k === "choir") return "К5"; if (s.k === "solo") return "К3";
+  if (VOICE_IDS.has(s.id)) return "К5";
+  const f = Icons.fam(s.id); return f === "strings" || f === "keys" ? "К3" : "К4";
+}
+// ---------- my camera plan (operator's own shot list by bars) ----------
+const WHO = [["cond", "Дирижёр"], ["all", "Общий план (оркестр + хор)"], ["orch", "Весь оркестр"], ["choir", "Хор"], ["solo", "Солист"]];
+const WHO_T = { cond: "Дирижёр", all: "Общий план", orch: "Весь оркестр", choir: "Хор", solo: "Солист" };
+const sortedCues = p => (p.cues || []).filter(c => c.active).slice().sort((a, b) => a.t - b.t);
+const barOf = (c, i) => c.bar || i + 1;
+function planShots(p) {
+  if (p._planFor === p.plan) return p._planShots;
+  const cues = sortedCues(p), out = [];
+  for (const r of (p.plan || []).slice().sort((a, b) => a.bar - b.bar)) {
+    let c = null; cues.forEach((x, i) => { if (barOf(x, i) <= r.bar) c = x; });
+    if (!c) c = cues[0]; if (!c) break;
+    const k = WHO_T[r.who] ? r.who : "inst", name = WHO_T[r.who] || secById(p, r.who).n;
+    out.push({ k, id: k === "inst" ? r.who : undefined, t: k === "inst" ? (r.sz === "КП" ? "Крупно: " : r.sz === "СП" ? "Средний: " : "Общий: ") + name : name, sz: r.sz, tr: r.tr, cam: r.cam, why: r.note || "такт " + r.bar, at: c.t, mine: 1 });
+  }
+  p._planShots = out; p._planFor = p.plan; return out;
+}
+const shotsFor = p => p.shotMode === "mine" && p.plan && p.plan.length ? planShots(p) : shotsOf(p);
+// who is worth showing right now (close / medium), and how long they keep playing
+function niceNow(p, t, shot) {
+  const cues = sortedCues(p); let i = -1; cues.forEach((c, k) => { if (c.t <= t + 0.3) i = k; });
+  if (i < 0) return { i, list: [] };
+  const a = cues[i].active, res = [];
+  for (const id of a) {
+    if (shot && shot.id === id) continue;
+    let k = 0; while (k < 6 && i - k - 1 >= 0 && cues[i - k - 1].active.includes(id)) k++;
+    let j = i + 1; while (j < cues.length && cues[j].active.includes(id)) j++;
+    const left = (j < cues.length ? cues[j].t : cues[cues.length - 1].t + 3) - t;
+    if (left < 2) continue;
+    const f = Icons.fam(id), score = (k <= 2 ? 3 - k : 0) + (a.length <= 3 ? 2 : 0) + (f === "perc" && k === 0 ? 2 : 0) + (id === "solo" ? 3 : 0) + Math.min(2, left / 15);
+    res.push({ id, score, left, sz: VOICE_IDS.has(id) || f === "strings" ? "СП" : "КП", fresh: k === 0 });
+  }
+  return { i, list: res.sort((x, y) => y.score - x.score).slice(0, 3) };
+}
+let shotPiece = null;
+async function editPlan(p) {
+  if (!p) return;
+  const cues = sortedCues(p), nBars = cues.length ? barOf(cues[cues.length - 1], cues.length - 1) : 1;
+  const tNow = L.fol ? L.fol.pos / T.FPS : 0; let curBar = 1; cues.forEach((c, i) => { if (c.t <= tNow + 0.3) curBar = barOf(c, i); });
+  const opts = (list, v) => list.map(([k, n]) => `<option value="${k}"${k === v ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const whoList = WHO.concat(secsOf(p).filter(x => !WHO_T[x.id]).map(x => [x.id, x.n]));
+  const CAMS = [["", "—"], ["К1", "К1"], ["К2", "К2"], ["К3", "К3"], ["К4", "К4"], ["К5", "К5"], ["К6", "К6"]];
+  const row = r => `<tr><td><input type="number" min="1" max="${nBars}" value="${r.bar}" class="plBar"></td><td><select class="plCam">${opts(CAMS, r.cam || "")}</select></td><td><select class="plWho">${opts(whoList, r.who)}</select></td><td><select class="plSz">${opts([["ОП", "ОП общий"], ["СП", "СП средний"], ["КП", "КП крупный"]], r.sz)}</select></td><td><select class="plTr">${opts([["склейка", "склейка"], ["наплыв", "наплыв"]], r.tr)}</select></td><td><button type="button" class="ghost plDel" title="Убрать">✕</button></td></tr>`;
+  const fromAi = () => shotsOf(p).map(s => { const i = cues.findIndex(c => c.t >= s.at - 0.01); return { bar: i >= 0 ? barOf(cues[i], i) : 1, cam: s.cam || "", who: s.k === "inst" ? s.id : s.k, sz: s.sz, tr: s.tr }; });
+  const rows = p.plan && p.plan.length ? p.plan : [];
+  const d = $("#dlg"); d.classList.add("wide");
+  const html = `<p class="muted" style="margin:0 0 8px">С какого такта — какая камера, кого показывать и каким планом. Всего тактов: ${nBars}, сейчас идёт такт <b>${curBar}</b>. Можно взять план ИИ и поправить.</p>
+  <div class="plWrap"><table class="plT"><thead><tr><th>Такт</th><th>Камера</th><th>Кого показывать</th><th>План</th><th>Переход</th><th></th></tr></thead><tbody id="plBody">${rows.map(row).join("")}</tbody></table></div>
+  <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" id="plAdd">+ Строка (такт ${curBar})</button><button type="button" id="plAi">Заполнить из ИИ</button><button type="button" class="ghost" id="plClr">Очистить</button></div>`;
+  const wait = dialog("План камер · " + p.name, html, "Сохранить и включить");
+  const body = $("#plBody");
+  body.onclick = e => { if (e.target.closest(".plDel")) e.target.closest("tr").remove(); };
+  $("#plAdd").onclick = () => { body.insertAdjacentHTML("beforeend", row({ bar: curBar, cam: "К1", who: "all", sz: "ОП", tr: "склейка" })); body.lastElementChild.scrollIntoView({ block: "nearest" }); };
+  $("#plAi").onclick = () => { body.innerHTML = fromAi().map(row).join(""); };
+  $("#plClr").onclick = () => { body.innerHTML = ""; };
+  const r = await wait; d.classList.remove("wide");
+  if (!r) return;
+  p.plan = [...body.querySelectorAll("tr")].map(tr => ({ bar: Math.max(1, Math.min(nBars, +tr.querySelector(".plBar").value || 1)), cam: tr.querySelector(".plCam").value, who: tr.querySelector(".plWho").value, sz: tr.querySelector(".plSz").value, tr: tr.querySelector(".plTr").value })).sort((a, b) => a.bar - b.bar);
+  p.shotMode = p.plan.length ? "mine" : "ai"; shotKey = "";
+  const { _shots, _shotsFor, _planShots, _planFor, ...save } = p; await put("pieces", save);
+  toast(p.plan.length ? `План камер сохранён: ${p.plan.length} смен` : "План пуст — подсказывает ИИ");
+}
+$("#shAi").onclick = async () => { const p = shotPiece; if (!p) return; p.shotMode = "ai"; shotKey = ""; const { _shots, _shotsFor, _planShots, _planFor, ...save } = p; await put("pieces", save); };
+$("#shMine").onclick = async () => { const p = shotPiece; if (!p) return; if (!p.plan || !p.plan.length) return editPlan(p); p.shotMode = "mine"; shotKey = ""; const { _shots, _shotsFor, _planShots, _planFor, ...save } = p; await put("pieces", save); };
+$("#shEdit").onclick = () => editPlan(shotPiece);
 let shotKey = "";
 function renderShot(p, t) {
   const box = $("#shotBox"); if (!box) return;
-  const sh = p ? shotsOf(p) : [];
+  shotPiece = p || null;
+  const sh = p ? shotsFor(p) : [], mine = !!(p && p.shotMode === "mine" && p.plan && p.plan.length);
   if (!sh.length) { box.style.display = "none"; shotKey = ""; return; }
   box.style.display = "";
   let i = 0; for (let k = 0; k < sh.length; k++) if (sh[k].at <= t + 0.3) i = k;
   const cur = sh[i], nx = sh[i + 1], locked = L.fol && !L.refEnded && L.costEma < 0.3;
   const sec = nx && locked ? Math.max(0, Math.ceil((nx.at - t) / L.fol.speed())) : null;
-  const key = p.id + "|" + i + "|" + sec;
+  const nice = niceNow(p, t, cur);
+  const key = p.id + "|" + i + "|" + sec + "|" + mine + "|" + nice.i + "|" + nice.list.map(x => x.id + Math.round(x.left / 5)).join();
   if (key === shotKey) return; shotKey = key;
   const icn = s => Icons.inst(s.k === "inst" ? s.id : SHOT_IC[s.k], 34) || Icons.ic("music", 30);
-  $("#shotNow").innerHTML = `<div class="shic">${icn(cur)}</div><div class="grow"><b>${esc(cur.t)}</b><small><span class="sz">${cur.sz}</span> ${cur.tr}${cur.why ? " · " + esc(cur.why) : ""}</small></div>`;
-  $("#shotNext").innerHTML = nx ? `<span class="muted">дальше</span> ${icn(nx)} <b>${esc(nx.t)}</b> <span class="sz">${nx.sz}</span>${sec != null ? ` <span class="num${sec <= 3 ? " soon" : ""}">через ${sec} с</span>` : ""}` : `<span class="muted">до конца этот ракурс</span>`;
+  $("#shotH").textContent = mine ? "Ракурс · мой план" : "Ракурс · ИИ";
+  $("#shAi").classList.toggle("act", !mine); $("#shMine").classList.toggle("act", mine);
+  $("#shotNow").innerHTML = `<div class="shic">${icn(cur)}</div><div class="grow"><b>${esc(cur.t)}</b><small>${cur.cam ? `<span class="sz cam">${cur.cam}</span> ` : ""}<span class="sz">${cur.sz}</span> ${cur.tr}${cur.why ? " · " + esc(cur.why) : ""}</small></div>`;
+  $("#shotCan").innerHTML = nice.list.length ? `<span class="muted">красиво сейчас</span>` + nice.list.map(x => `<span class="chip${x.fresh ? " fresh" : ""}">${Icons.inst(x.id, 22) || ""}<b>${esc(secById(p, x.id).n)}</b><span class="sz">${x.sz}</span><span class="muted num">${x.left >= 60 ? "60+" : Math.round(x.left)} с</span></span>`).join("") : "";
+  $("#shotNext").innerHTML = nx ? `<span class="muted">дальше</span> ${icn(nx)} <b>${esc(nx.t)}</b> ${nx.cam ? `<span class="sz cam">${nx.cam}</span> ` : ""}<span class="sz">${nx.sz}</span>${sec != null ? ` <span class="num${sec <= 3 ? " soon" : ""}">через ${sec} с</span>` : ""}` : `<span class="muted">до конца этот ракурс</span>`;
   box.classList.toggle("soon", sec != null && sec <= 3);
 }
 // the demo uses test recordings that only exist next to the app on the PC: hide it elsewhere
