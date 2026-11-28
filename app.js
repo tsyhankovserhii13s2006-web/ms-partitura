@@ -1063,7 +1063,7 @@ function tick() {
   if (!p || $("#musicView").style.display === "none") return;
   const t = L.fol ? (L.refEnded ? L.fol.M / T.FPS : L.fol.pos / T.FPS) : 0, dur = L.fol ? L.fol.M / T.FPS : 1, cues = p.cues || [];
   let i = -1; for (let k = 0; k < cues.length; k++) { if (cues[k].t <= t) i = k; else break; }
-  const s = i >= 0 ? cues[i] : { active: [], page: 0, t: 0 }, page = s.page || 0;
+  const s = i >= 0 ? cues[i] : { active: [], page: 0, t: 0 }, page = L.mark ? Math.min(L.markPage, Math.max(0, L.pageUrls.length - 1)) : (s.page || 0);
   if (page !== L.shownPage && L.pageUrls.length) {
     L.shownPage = page; const pb = $("#pageBox"); pb.querySelector("img")?.remove(); pb.querySelector("span")?.remove();
     const img = new Image(); img.src = L.pageUrls[Math.min(page, L.pageUrls.length - 1)]; pb.prepend(img); $("#pgLbl").textContent = `стр. ${page + 1}/${L.pageUrls.length}`;
@@ -1072,7 +1072,7 @@ function tick() {
   let barC = null; for (let k = i; k >= 0; k--) { if ((cues[k].page || 0) !== page) break; if (cues[k].box) { barC = cues[k]; break; } }
   const hl = $("#barHL"), pimg = $("#pageBox img"), pbox = $("#pageBox");
   // «Строка»: enlarge the line (system) that is playing now to the full height of the panel
-  const zoomOn = localStorage.zoom === "1" && barC && pimg && pimg.complete && pimg.naturalWidth;
+  const zoomOn = !L.mark && localStorage.zoom === "1" && barC && pimg && pimg.complete && pimg.naturalWidth;
   pbox.classList.toggle("zoom", !!zoomOn); $("#btnZoom").classList.toggle("on", localStorage.zoom === "1");
   if (zoomOn) {
     const Bw = pbox.clientWidth, Bh = pbox.clientHeight, ow = pimg.offsetWidth, oh = pimg.offsetHeight;
@@ -1082,7 +1082,8 @@ function tick() {
     const tr = `translate(${(tx - pimg.offsetLeft).toFixed(1)}px,${(ty - pimg.offsetTop).toFixed(1)}px) scale(${sc.toFixed(3)})`;
     if (pimg.style.transform !== tr) pimg.style.transform = tr;
   } else if (pimg && pimg.style.transform) pimg.style.transform = "";
-  if (barC && pimg && pimg.complete && pimg.naturalWidth) { const R = imgRect($("#pageBox"), pimg); Object.assign(hl.style, { display: "block", left: R.x + barC.box.x * R.w + "px", top: R.y + barC.box.y * R.h + "px", width: barC.box.w * R.w + "px", height: barC.box.h * R.h + "px" }); } else hl.style.display = "none";
+  renderMarks(p, page, pimg);
+  if (!L.mark && barC && pimg && pimg.complete && pimg.naturalWidth) { const R = imgRect($("#pageBox"), pimg); Object.assign(hl.style, { display: "block", left: R.x + barC.box.x * R.w + "px", top: R.y + barC.box.y * R.h + "px", width: barC.box.w * R.w + "px", height: barC.box.h * R.h + "px" }); } else hl.style.display = "none";
   // camera now / next
   let camNow = null; for (let k = i; k >= 0; k--) if (cues[k] && cues[k].cam) { camNow = cues[k].cam; break; } let camNx = null; for (let k = i + 1; k < cues.length; k++) if ((cues[k].cam || null) !== camNow && cues[k].cam) { camNx = cues[k]; break; }
   const hasCam = cues.some(c => c.cam), ct = $("#camTile"); ct.style.display = hasCam ? "" : "none";
@@ -1353,3 +1354,68 @@ function renderShot(p, t) {
 }
 // the demo uses test recordings that only exist next to the app on the PC: hide it elsewhere
 fetch("../test/ref.wav", { method: "HEAD" }).then(r => { if (!r.ok) $("#btnDemo").style.display = "none"; }).catch(() => { $("#btnDemo").style.display = "none"; });
+
+// ---------- marking the camera plan right on the notes: tap a bar -> camera + who ----------
+const CAM_COL = { "К1": "#4c8dff", "К2": "#ff5a5f", "К3": "#2ecc71", "К4": "#ffb020", "К5": "#b06cff", "К6": "#19c3c3" };
+let markKey = "";
+function planRowAt(p, bar) { let r = null; for (const x of (p.plan || [])) if (x.bar <= bar && (!r || x.bar >= r.bar)) r = x; return r; }
+function renderMarks(p, page, pimg) {
+  const lay = $("#markLayer"), bar = $("#markBar");
+  $("#btnMark").classList.toggle("on", !!L.mark); bar.style.display = L.mark ? "" : "none";
+  if (!L.mark || !pimg || !pimg.complete || !pimg.naturalWidth) { lay.style.display = "none"; markKey = ""; return; }
+  const R = imgRect($("#pageBox"), pimg), key = [p.id, page, (p.plan || []).length, JSON.stringify(p.plan || []).length, R.x | 0, R.y | 0, R.w | 0, R.h | 0].join("|");
+  $("#mkPg").textContent = `стр. ${page + 1}/${L.pageUrls.length}`;
+  if (key === markKey) return; markKey = key; lay.style.display = "";
+  const cues = sortedCues(p); let html = "";
+  cues.forEach((c, i) => {
+    if (!c.box || (c.page || 0) !== page) return;
+    const b = barOf(c, i), row = planRowAt(p, b), start = row && row.bar === b, col = row && row.cam ? CAM_COL[row.cam] || "#888" : null;
+    const st = `left:${R.x + c.box.x * R.w}px;top:${R.y + c.box.y * R.h}px;width:${c.box.w * R.w}px;height:${c.box.h * R.h}px;${col ? `--c:${col}` : ""}`;
+    const who = start ? (WHO_T[row.who] || secById(p, row.who).n) : "";
+    html += `<div class="mk${col ? " has" : ""}${start ? " start" : ""}" data-bar="${b}" style="${st}"><span class="mkn">${b}</span>${start ? `<span class="mkt">${row.cam || ""} ${row.sz} · ${esc(who)}</span>` : ""}</div>`;
+  });
+  lay.innerHTML = html || '<div class="mkEmpty">На этой странице такты не найдены</div>';
+}
+async function markBar(p, bar) {
+  const cues = sortedCues(p), ci = cues.findIndex((c, i) => barOf(c, i) === bar), c = cues[ci];
+  if (!c) return;
+  const old = (p.plan || []).find(x => x.bar === bar);
+  const ai = shotsOf(p).filter(x => x.at <= c.t + 0.01).pop();
+  const def = old || (ai ? { cam: ai.cam, who: ai.k === "inst" ? ai.id : ai.k, sz: ai.sz, tr: ai.tr } : { cam: "К1", who: "all", sz: "ОП", tr: "склейка" });
+  const plays = c.active.filter(id => !WHO_T[id]);
+  const chip = (name, val, label, icon, on) => `<label class="pick"><input type="radio" name="${name}" value="${val}"${on ? " checked" : ""}><span>${icon || ""}${esc(label)}</span></label>`;
+  const others = secsOf(p).filter(x => !WHO_T[x.id] && !plays.includes(x.id));
+  const html = `<div class="mkd">
+    <div class="lbl">Кого показывать <span class="muted">(в этом такте играют: ${plays.length ? plays.map(id => esc(secById(p, id).n)).join(", ") : "—"})</span></div>
+    <div class="picks">${WHO.map(([k, n]) => chip("who", k, WHO_T[k], Icons.inst(SHOT_IC[k] || k, 22), def.who === k)).join("")}${plays.map(id => chip("who", id, secById(p, id).n, Icons.inst(id, 22), def.who === id)).join("")}</div>
+    <select id="mkOther"><option value="">другой инструмент…</option>${others.map(x => `<option value="${x.id}"${def.who === x.id ? " selected" : ""}>${esc(x.n)}</option>`).join("")}</select>
+    <div class="lbl">Камера</div><div class="picks">${["К1", "К2", "К3", "К4", "К5", "К6"].map(k => chip("cam", k, k, `<i class="dot" style="background:${CAM_COL[k]}"></i>`, def.cam === k)).join("")}</div>
+    <div class="lbl">План</div><div class="picks">${[["ОП", "Общий"], ["СП", "Средний"], ["КП", "Крупный"]].map(([k, n]) => chip("sz", k, k + " " + n, "", def.sz === k)).join("")}</div>
+    <div class="lbl">Переход</div><div class="picks">${["склейка", "наплыв"].map(k => chip("tr", k, k, "", def.tr === k)).join("")}</div>
+    ${old ? '<button type="button" class="ghost" id="mkDel" style="margin-top:12px">Убрать отметку с этого такта</button>' : ""}</div>`;
+  let delIt = false;
+  const wait = dialog(`Такт ${bar} · ${p.name}`, html, "Сохранить");
+  const d = $("#dlg");
+  // choosing who also suggests the usual camera and size
+  d.querySelectorAll('input[name=who]').forEach(r => r.onchange = () => { $("#mkOther").value = ""; autoCam(r.value); });
+  $("#mkOther").onchange = e => { if (!e.target.value) return; d.querySelectorAll('input[name=who]').forEach(r => r.checked = false); autoCam(e.target.value); };
+  function autoCam(w) { const k = WHO_T[w] ? w : "inst", cam = camOf({ k, id: w }), sz = { cond: "СП", all: "ОП", orch: "ОП", choir: "СП", solo: "КП" }[k] || (VOICE_IDS.has(w) || Icons.fam(w) === "strings" ? "СП" : "КП");
+    const rc = d.querySelector(`input[name=cam][value="${cam}"]`); if (rc) rc.checked = true; const rs = d.querySelector(`input[name=sz][value="${sz}"]`); if (rs) rs.checked = true; }
+  if ($("#mkDel")) $("#mkDel").onclick = () => { delIt = true; d.close("ok"); };
+  if (!await wait) return;
+  const val = n => (d.querySelector(`input[name=${n}]:checked`) || {}).value;
+  p.plan = (p.plan || []).filter(x => x.bar !== bar);
+  if (!delIt) p.plan.push({ bar, cam: val("cam") || "", who: $("#mkOther").value || val("who") || "all", sz: val("sz") || "СП", tr: val("tr") || "склейка" });
+  p.plan.sort((a, b) => a.bar - b.bar);
+  p.shotMode = p.plan.length ? "mine" : "ai"; shotKey = ""; markKey = "";
+  const { _shots, _shotsFor, _planShots, _planFor, ...save } = p; await put("pieces", save);
+}
+$("#markLayer").addEventListener("click", e => { const m = e.target.closest(".mk"); if (m && shotPiece) markBar(shotPiece, +m.dataset.bar); });
+$("#btnMark").onclick = () => {
+  L.mark = !L.mark; markKey = "";
+  if (L.mark) { L.markPage = Math.max(0, L.shownPage); toast("Разметка: листай страницы ◀ ▶ и нажимай на такт — выбери камеру и кого показывать"); }
+  L.shownPage = -1;
+};
+$("#mkPrev").onclick = () => { L.markPage = Math.max(0, (L.markPage || 0) - 1); L.shownPage = -1; };
+$("#mkNext").onclick = () => { L.markPage = Math.min(L.pageUrls.length - 1, (L.markPage || 0) + 1); L.shownPage = -1; };
+$("#mkDone").onclick = () => { L.mark = false; L.shownPage = -1; markKey = ""; };

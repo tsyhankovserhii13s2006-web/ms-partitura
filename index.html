@@ -277,6 +277,26 @@ button.cam.on{background:var(--live);border-color:var(--live);color:#fff}
 #pageBox.zoom img{max-width:none;max-height:none}
 .zoomBtn{position:absolute;top:8px;right:8px;z-index:3;background:#111c;color:#fff;border-color:transparent}
 .zoomBtn.on{background:var(--live)}
+.markBtn{position:absolute;top:8px;right:84px;z-index:3;background:#111c;color:#fff;border-color:transparent}
+.markBtn.on{background:var(--hi);color:#000}
+#markLayer{position:absolute;inset:0;z-index:2}
+#markLayer .mk{position:absolute;border:1px dashed #0005;border-radius:4px;cursor:pointer;transition:background .15s}
+#markLayer .mk:hover,#markLayer .mk:active{background:#4c8dff22}
+#markLayer .mk.has{border:0;border-bottom:5px solid var(--c);background:color-mix(in srgb,var(--c) 9%,transparent)}
+#markLayer .mk.start{border-left:4px solid var(--c)}
+#markLayer .mkn{position:absolute;left:2px;top:1px;font-size:10px;color:#0009;font-weight:700}
+#markLayer .mkt{position:absolute;left:2px;top:14px;white-space:nowrap;background:var(--c);color:#fff;font-size:11.5px;font-weight:700;padding:2px 6px;border-radius:6px;box-shadow:0 2px 6px #0004;z-index:1}
+#markLayer .mkEmpty{position:absolute;left:50%;top:40%;transform:translateX(-50%);background:#111d;color:#fff;padding:8px 12px;border-radius:8px}
+#markBar{white-space:nowrap;position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:8px;background:#111e;color:#fff;padding:6px 8px;border-radius:12px;box-shadow:0 6px 20px #0006}
+#markBar .hint{color:#bbb;font-size:12.5px}
+.mkd .lbl{font-weight:600;margin:12px 0 6px}
+.mkd .picks{display:flex;flex-wrap:wrap;gap:6px}
+.mkd .pick input{display:none}
+.mkd .pick span{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
+.mkd .pick input:checked+span{border-color:var(--hi);background:color-mix(in srgb,var(--hi) 22%,var(--panel2));font-weight:700}
+.mkd .pick .ic.inst{width:22px;height:22px}
+.mkd .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.mkd select{margin-top:8px;height:34px}
 .side .box{padding:10px 12px}
 #musicView .side{overflow:hidden}
 #musicView .side .box.now{flex:0 1 auto;max-height:58%;overflow:auto}
@@ -513,7 +533,7 @@ dialog#dlg.wide{max-width:900px}
       </div>
       <div class="prog"><i id="cProg"></i></div>
       <div class="musicgrid" id="musicView" style="display:none">
-        <div id="pageBox"><span class="muted">Нет нот</span><button id="btnZoom" class="sm zoomBtn" title="Крупно: только текущая строка нот">Строка</button><div id="barHL"></div><div class="pg" id="pgLbl"></div><div class="pp" id="pgProg"></div><button id="btnFitW" class="sm fitBtn" title="Вернуть ширину нот как было">↺ ширина</button></div>
+        <div id="pageBox"><span class="muted">Нет нот</span><button id="btnZoom" class="sm zoomBtn" title="Крупно: только текущая строка нот">Строка</button><button id="btnMark" class="sm markBtn" title="Разметить камеры прямо на нотах">✎ Разметить</button><div id="markLayer"></div><div id="markBar" style="display:none"><button id="mkPrev" class="sm">◀</button><b id="mkPg"></b><button id="mkNext" class="sm">▶</button><em class="hint">нажми на такт</em><button id="mkDone" class="sm pri">Готово</button></div><div id="barHL"></div><div class="pg" id="pgLbl"></div><div class="pp" id="pgProg"></div><button id="btnFitW" class="sm fitBtn" title="Вернуть ширину нот как было">↺ ширина</button></div>
         <div id="split" title="Потяни, чтобы сделать ноты шире или уже. Двойной клик — как было"><i></i></div>
         <div class="side">
           <div class="box shot" id="shotBox" style="display:none"><div class="shtop"><h3 id="shotH">Ракурс · ИИ</h3><div class="seg"><button id="shAi" class="act">ИИ</button><button id="shMine">Мой план</button></div><button id="shEdit" class="ghost" title="Расписать камеры по тактам">✎ План</button></div><div class="shnow" id="shotNow"></div><div class="shnx" id="shotNext"></div><div class="shcan" id="shotCan"></div></div>
