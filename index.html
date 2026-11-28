@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0d0f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>MS Partiturshchik</title>
+<style>
+:root,[data-theme=graphite]{--bg:#0c0d0f;--panel:#131417;--panel2:#1a1c20;--line:#24272c;--line2:#30343a;--txt:#ececee;--dim:#8a8f98;--faint:#5c616a;--acc:#ececee;--ink:#0c0d0f;--hi:#7aa7ff;--ok:#3ecf8e;--warn:#f0b429;--live:#ff5a5f;--paper:#fbfaf7;--sh:0 1px 0 #ffffff08 inset,0 10px 30px -12px #000a;color-scheme:dark}
+[data-theme=paper]{--bg:#f5f4f1;--panel:#ffffff;--panel2:#f1f0ec;--line:#e5e3de;--line2:#d6d3cc;--txt:#18181a;--dim:#6b6b70;--faint:#9b9ba0;--acc:#18181a;--ink:#ffffff;--hi:#2f6fde;--ok:#14935a;--warn:#b77d00;--live:#e5484d;--paper:#ffffff;--sh:0 1px 2px #0000000a,0 8px 24px -14px #0000002e;color-scheme:light}
+[data-theme=studio]{--bg:#0a1315;--panel:#0f1b1e;--panel2:#142427;--line:#1d3135;--line2:#284247;--txt:#e4eeed;--dim:#86a09d;--faint:#56706d;--acc:#d6ebe7;--ink:#0a1315;--hi:#5ec8bd;--ok:#4fd69c;--warn:#f0b429;--live:#ff6b6b;--paper:#fbfaf7;--sh:0 1px 0 #ffffff08 inset,0 10px 30px -12px #000c;color-scheme:dark}
+[data-theme=contrast]{--bg:#000;--panel:#000;--panel2:#0d0d0d;--line:#fff;--line2:#fff;--txt:#fff;--dim:#e0e0e0;--faint:#bbb;--acc:#ffd400;--ink:#000;--hi:#00e5ff;--ok:#00ff7a;--warn:#ffd400;--live:#ff3b3b;--paper:#fff;--sh:none;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.45 "Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:var(--hi);color:#fff}
+.num,.t{font-variant-numeric:tabular-nums}
+button,select,input,textarea{font:inherit;color:inherit}
+.ic{flex:none;display:block}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 14px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;cursor:pointer;white-space:nowrap;font-weight:500;font-size:14px;transition:background .15s,border-color .15s,opacity .15s}
+button:hover,.btn:hover{border-color:var(--line2);background:color-mix(in srgb,var(--panel2) 85%,var(--txt))}
+button:disabled{opacity:.45;cursor:default}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:600}
+button.pri:hover,.btn.pri:hover{background:color-mix(in srgb,var(--acc) 88%,var(--bg))}
+button.ghost,.btn.ghost{background:transparent;border-color:transparent}
+button.ghost:hover,.btn.ghost:hover{background:var(--panel2);border-color:var(--line)}
+button.icon,.btn.icon{width:38px;padding:0}
+button.sm,.btn.sm{height:30px;padding:0 10px;font-size:13px;border-radius:8px}
+button.sm.icon{width:30px;padding:0}
+button.rec{background:var(--live);border-color:var(--live);color:#fff}
+button.rec .ic{animation:pulse 1.2s infinite}
+button.on{background:color-mix(in srgb,var(--hi) 18%,var(--panel2));border-color:color-mix(in srgb,var(--hi) 55%,transparent);color:var(--txt)}
+@keyframes pulse{50%{opacity:.35}}
+select,input[type=text],input[type=number],input[type=date],input[type=time],textarea{background:var(--panel2);border:1px solid var(--line);border-radius:10px;height:38px;padding:0 12px;outline:none;transition:border-color .15s}
+textarea{height:auto;width:100%;min-height:240px;padding:10px 12px;resize:vertical}
+select:focus,input:focus,textarea:focus{border-color:var(--hi)}
+.screen{display:none;height:100%;flex-direction:column}
+.screen.act{display:flex}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line);flex-wrap:wrap;min-height:60px}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto;min-width:0}
+.logo{width:30px;height:30px;background:var(--txt);-webkit-mask:url(logo-ms.png) center/contain no-repeat;mask:url(logo-ms.png) center/contain no-repeat;flex:none}
+.brand b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.brand small{display:block;color:var(--dim);font-size:12.5px}
+.brand .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vr{width:1px;height:24px;background:var(--line);margin:0 4px}
+.muted{color:var(--dim)}
+.eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.wrap{padding:28px 24px 40px;overflow:auto;flex:1}
+.inner{max-width:1080px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+footer{padding:10px 18px;font-size:12.5px;color:var(--faint);border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;background:var(--bg)}
+footer .logo{width:16px;height:16px;background:var(--faint)}
+footer a{color:var(--dim);text-decoration:none}
+footer a:hover{color:var(--txt)}
+/* home */
+.hero{display:flex;align-items:flex-end;gap:20px;margin-bottom:28px;flex-wrap:wrap}
+.hero h1{margin:8px 0 0;font-size:30px;font-weight:650;letter-spacing:-.025em;line-height:1.1}
+.hero p{margin:8px 0 0;color:var(--dim);max-width:580px}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{height:30px;border:0;background:transparent;border-radius:7px;color:var(--dim)}
+.seg button.act{background:var(--panel);color:var(--txt);box-shadow:0 1px 2px #0003}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.evc{display:flex;align-items:center;gap:16px;padding:14px 16px}
+.date{width:54px;flex:none;text-align:center;border:1px solid var(--line);border-radius:10px;padding:6px 0;background:var(--panel2)}
+.date b{display:block;font-size:20px;font-weight:650;line-height:1.1}
+.date span{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.grow{flex:1;min-width:0}
+.evc .nm{font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evc .meta{font-size:13px;color:var(--dim);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--dim);background:var(--panel2);white-space:nowrap}
+.pill .ic{width:13px;height:13px}
+.pill.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+.pill.no{color:var(--faint)}
+.pill.hi{color:var(--hi);border-color:color-mix(in srgb,var(--hi) 40%,transparent)}
+.blank{border:1px dashed var(--line2);border-radius:14px;padding:36px;text-align:center;color:var(--dim)}
+/* wizard */
+.steps{display:flex;gap:4px;align-items:center}
+.step{height:34px;padding:0 12px 0 6px;border-radius:99px;border:1px solid transparent;background:transparent;color:var(--dim);font-size:13.5px}
+.step i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;border:1px solid var(--line2)}
+.step.act{color:var(--txt);border-color:var(--line);background:var(--panel2)}
+.step.act i{background:var(--acc);color:var(--ink);border-color:var(--acc)}
+.step.done i{border-color:var(--ok);color:var(--ok)}
+.steps .dash{width:14px;height:1px;background:var(--line2)}
+.pane{display:none}.pane.act{display:block}
+.pane h2{margin:6px 0 4px;font-size:24px;font-weight:650;letter-spacing:-.02em}
+.pane .lead{margin:0 0 22px;color:var(--dim)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:680px}
+.form label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--dim)}
+.form label.full{grid-column:1/-1}
+.form input{width:100%;color:var(--txt);font-size:15px;height:42px}
+.drop{border:1.5px dashed var(--line2);border-radius:16px;padding:26px;display:flex;align-items:center;gap:22px;background:var(--panel);transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--hi);background:color-mix(in srgb,var(--hi) 7%,var(--panel))}
+.drop .big{width:56px;height:56px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;flex:none}
+.drop .big .ic{width:26px;height:26px}
+.drop h3{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.drop p{margin:4px 0 14px;color:var(--dim);font-size:14px}
+label.btn input{display:none}
+.info{margin:14px 0;font-size:14px;color:var(--dim);min-height:20px}
+.navbar{display:flex;gap:8px;justify-content:space-between;margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
+.items{display:flex;flex-direction:column;gap:6px}
+.it{display:grid;grid-template-columns:26px 58px 150px minmax(0,1.4fr) minmax(0,1fr) 70px auto;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 8px}
+.it .n{color:var(--faint);text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.it input,.it select{width:100%;height:34px;padding:0 8px;font-size:14px;border-color:transparent;background:transparent}
+.it input:hover,.it select:hover{border-color:var(--line)}
+.it input:focus,.it select:focus{border-color:var(--hi);background:var(--panel2)}
+.it .ti{font-weight:500}
+.it .btns{display:flex;gap:2px}
+.mrow{display:flex;align-items:center;gap:14px;padding:12px 14px}
+.tile{width:40px;height:40px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;flex:none;color:var(--txt)}
+.mrow .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .st{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
+@media (max-width:1000px){.steps .step{font-size:0;gap:0;padding:0 6px}.steps .step i{font-size:12px}}
+@media (max-width:900px){.it{grid-template-columns:24px 1fr 1fr}.form{grid-template-columns:1fr}.drop{flex-direction:column;align-items:flex-start}}
+/* LIVE */
+#ev .main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:14px;min-height:0}
+.curcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;min-height:0;box-shadow:var(--sh)}
+.curhead{display:flex;align-items:center;gap:16px}
+.curhead .tile{width:60px;height:60px;border-radius:14px}
+.curhead .tile .ic{width:30px;height:30px}
+.curhead .ty{font-size:11.5px;letter-spacing:.1em;color:var(--dim);font-weight:600;text-transform:uppercase}
+.curhead .ti{font-size:28px;font-weight:650;line-height:1.15;letter-spacing:-.02em}
+.curhead .wh{font-size:16px;color:var(--dim);margin-top:2px}
+.curhead .tm{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.curhead .tm b{font-size:32px;font-weight:600;letter-spacing:-.02em}
+.curhead .tm div{color:var(--dim);font-size:13px}
+.prog{height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--txt);transition:width .4s}
+.musicgrid{flex:1;display:grid;grid-template-columns:1.25fr 1fr;gap:14px;min-height:0}
+#pageBox{background:var(--paper);border-radius:12px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;border:1px solid var(--line)}
+#pageBox img{max-width:100%;max-height:100%;object-fit:contain}
+#pageBox .pg{position:absolute;top:10px;left:10px;background:#111c;color:#fff;border-radius:7px;padding:2px 9px;font-size:12.5px;font-variant-numeric:tabular-nums}
+#pageBox .pp{position:absolute;left:0;bottom:0;height:3px;background:var(--hi);width:0}
+.side{display:flex;flex-direction:column;gap:10px;min-height:0}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 10px;font-size:11px;letter-spacing:.1em;color:var(--dim);font-weight:600;text-transform:uppercase}
+.secs{display:flex;flex-wrap:wrap;gap:8px}
+.sec{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line2);border-radius:12px;padding:10px 10px 8px;min-width:96px;background:var(--panel)}
+.sec .e{display:grid;place-items:center;height:44px;font-size:34px;line-height:1}
+.sec .e .ic{width:40px;height:40px}
+.sec .n{font-size:13.5px;font-weight:600;text-align:center}
+.now .sec{border-color:color-mix(in srgb,var(--ok) 60%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 12%,transparent)}
+.now .sec .e{color:var(--ok);height:58px}
+.now .sec .e .ic{width:54px;height:54px}
+.nx .sec{border-color:color-mix(in srgb,var(--hi) 55%,transparent)}
+.nx .sec .e{color:var(--hi)}
+.nx .sec.off{border-color:var(--line2);opacity:.8;flex-direction:row;min-width:0;padding:5px 10px;gap:6px;align-self:center}
+.nx .sec.off .e{color:var(--dim);height:auto}
+.nx .sec.off .e .ic{width:18px;height:18px}
+.nx .sec.off .n{font-size:12.5px;font-weight:500}
+.nx .sec.off .n::before{content:"стоп · ";color:var(--live)}
+.cd{font-size:26px;font-weight:600;color:var(--hi);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.cd small{font-size:13px;color:var(--dim);font-weight:500}
+.empty{color:var(--dim);font-size:14px;padding:4px 0}
+.bigtext{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px}
+.bigtext .tile{width:132px;height:132px;border-radius:32px}
+.bigtext .tile .ic{width:60px;height:60px}
+.bigtext .nextup{font-size:17px;color:var(--dim)}
+.bigtext .nextup b{color:var(--txt);font-weight:600}
+.sched{background:var(--panel);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;min-height:0;box-shadow:var(--sh)}
+.eta{padding:14px 16px;border-bottom:1px solid var(--line)}
+.eta b{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.eta .muted{font-size:13px}
+.slist{overflow:auto;flex:1;padding:6px}
+.si{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;position:relative}
+.si:hover{background:var(--panel2)}
+.si .t{color:var(--faint);font-size:12.5px;min-width:44px}
+.si .e{color:var(--dim)}
+.si .x{flex:1;min-width:0}
+.si .x div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.si .x .w{font-size:12.5px;color:var(--dim)}
+.si.done{opacity:.42}
+.si.cur{background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line2)}
+.si.cur::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--live)}
+.si.cur .e,.si.cur .t{color:var(--txt)}
+.si.cur .x div:first-child{font-weight:600}
+.si.nxt .t{color:var(--hi)}
+.badge{font-size:10.5px;color:var(--hi);border:1px solid color-mix(in srgb,var(--hi) 45%,transparent);border-radius:5px;padding:0 5px;margin-left:4px;vertical-align:1px}
+.status{display:flex;gap:12px;align-items:center;padding:8px 16px;border-top:1px solid var(--line);flex-wrap:wrap;font-size:13px;background:var(--bg)}
+.meter{width:110px;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;width:0;background:var(--ok)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
+#cap{flex:1;min-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);background:var(--txt);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 12px 40px -10px #000a;display:flex;gap:12px;align-items:center;z-index:9;font-weight:500;font-size:14px}
+.toast button{height:30px;background:transparent;border-color:color-mix(in srgb,var(--bg) 30%,transparent);color:var(--bg)}
+dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:16px;max-width:720px;width:94vw;padding:22px;box-shadow:0 30px 80px -20px #000c}
+dialog h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+dialog::backdrop{background:#0009}
+/* piece prep */
+#prep .main{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px;min-height:0}
+#prepPage{background:var(--paper);border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;border:1px solid var(--line)}
+#prepPage img{max-width:100%;max-height:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
+.grid button{flex-direction:column;height:auto;padding:10px 4px;gap:6px;font-size:13px}
+.grid button .e{font-size:24px;line-height:1;display:grid;place-items:center;height:28px}
+.grid button .e .ic{width:28px;height:28px}
+.grid button.on{background:color-mix(in srgb,var(--ok) 16%,var(--panel2));border-color:color-mix(in srgb,var(--ok) 60%,transparent)}
+.grid button.on .e{color:var(--ok)}
+.cues{max-height:26vh;overflow:auto;font-size:13.5px}
+.cues div{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);align-items:center}
+.cues span.t{color:var(--hi);min-width:48px;cursor:pointer}
+.cues div button{margin-left:auto}
+audio{width:100%}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
+@media (max-width:980px){#ev .main{grid-template-columns:1fr}.musicgrid{grid-template-columns:1fr}#pageBox{min-height:38vh}#prep .main{grid-template-columns:1fr}}
+body.big .now .sec .e .ic{width:80px;height:80px}
+body.big .now .sec .e{height:84px}
+body.big .curhead .ti{font-size:38px}
+body.noscore #pageBox,body.nopages #pageBox{display:none}
+body.noscore .musicgrid,body.nopages .musicgrid{grid-template-columns:1fr}
+
+/* instrument family colours */
+:root,[data-theme=graphite],[data-theme=studio]{--f-str:#e39b5b;--f-win:#5fc99c;--f-bra:#e9c24a;--f-per:#ef6f7f;--f-key:#a596f5;--f-voi:#6eaaf7;--f-sol:#4fd0dd}
+[data-theme=paper]{--f-str:#b4642a;--f-win:#1f8a5e;--f-bra:#a07a00;--f-per:#c63b4e;--f-key:#6a55d6;--f-voi:#2f6fde;--f-sol:#0f8b98}
+[data-theme=contrast]{--f-str:#ffa24d;--f-win:#3dff9e;--f-bra:#ffd400;--f-per:#ff5c74;--f-key:#c4b5ff;--f-voi:#6fb8ff;--f-sol:#3ff0ff}
+.inst.f-strings{color:var(--f-str)}.inst.f-winds{color:var(--f-win)}.inst.f-brass{color:var(--f-bra)}.inst.f-perc{color:var(--f-per)}.inst.f-keys{color:var(--f-key)}.inst.f-voice{color:var(--f-voi)}.inst.f-solo{color:var(--f-sol)}
+.sec{--hole:var(--panel)}
+.grid button{--hole:var(--panel2)}
+.grid button.on{--hole:color-mix(in srgb,var(--ok) 16%,var(--panel2))}
+.nx .sec.off .inst{filter:grayscale(1);opacity:.55}
+.sec .e .ic.inst.real{width:58px;height:58px}.sec .e{height:60px}
+.now .sec .e .ic.inst.real{width:72px;height:72px}.now .sec .e{height:74px}
+body.big .now .sec .e .ic.inst.real{width:100px;height:100px}body.big .now .sec .e{height:102px}
+.grid button .e .ic.inst.real{width:44px;height:44px}.grid button .e{height:46px}
+.nx .sec.off .e .ic.inst.real{width:24px;height:24px}.nx .sec.off .e{height:auto}
+.sec .e .ic.inst{width:46px;height:46px}
+.now .sec .e .ic.inst{width:58px;height:58px}
+body.big .now .sec .e .ic.inst{width:84px;height:84px}
+.grid button .e .ic.inst{width:34px;height:34px}
+.grid button .e{height:36px}
+.nx .sec.off .e .ic.inst{width:20px;height:20px}
+.sound{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:stretch}
+#spec{width:100%;height:84px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;display:block}
+.heardBox{display:flex;flex-direction:column;gap:6px;min-width:0}
+#heard{display:flex;flex-wrap:wrap;gap:6px;min-height:32px;align-items:center;font-size:13px}
+.hchip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:2px 8px 2px 4px;font-size:12.5px}
+.hchip b{color:var(--dim);font-weight:600;font-variant-numeric:tabular-nums}
+.hchip .ic.inst{width:26px;height:26px}
+.lock{font-size:12.5px;padding:4px 9px;border-radius:8px;background:var(--panel2);color:var(--dim);border:1px solid var(--line)}
+.lock.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.lock.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.lock.bad{color:var(--live);border-color:color-mix(in srgb,var(--live) 45%,transparent)}
+@media (max-width:980px){.sound{grid-template-columns:1fr}}
+#prepPage{position:relative;touch-action:none;user-select:none}
+#prepPage img{cursor:crosshair}
+.bars{position:absolute;inset:0;pointer-events:none}
+.bar{position:absolute;border:2px solid var(--hi);background:color-mix(in srgb,var(--hi) 14%,transparent);border-radius:4px;pointer-events:auto;cursor:pointer}
+.bar span{position:absolute;top:-20px;left:-2px;background:var(--hi);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.bar.sel{border-color:var(--live);background:color-mix(in srgb,var(--live) 16%,transparent)}.bar.sel span{background:var(--live)}
+.bar.draw{border-style:dashed}
+.bar.auto{border-width:1px;border-color:color-mix(in srgb,var(--hi) 55%,transparent);background:color-mix(in srgb,var(--hi) 6%,transparent)}
+.bar.auto span{opacity:.75}
+.bar.cur{border:3px solid var(--live)!important;background:color-mix(in srgb,var(--live) 16%,transparent)!important}
+.bar.cur span{background:var(--live);opacity:1}
+.cues div.sel{background:var(--panel)}
+button.cam{min-width:38px;font-weight:700}
+button.cam.on{background:var(--live);border-color:var(--live);color:#fff}
+#barHL{position:absolute;display:none;border:3px solid var(--live);background:color-mix(in srgb,var(--live) 12%,transparent);border-radius:5px;box-shadow:0 0 0 4px color-mix(in srgb,var(--live) 18%,transparent);transition:all .25s;pointer-events:none;z-index:2}
+.camTile{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:110px;padding:6px 14px;border-radius:14px;background:color-mix(in srgb,var(--live) 14%,var(--panel2));border:1px solid color-mix(in srgb,var(--live) 50%,transparent);margin-left:auto}
+.camTile span{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.camTile b{font-size:40px;line-height:1;font-weight:700;color:var(--live)}
+.camTile small{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.camTile.soon{animation:pulse 0.8s infinite}
+.camTile + .tm{margin-left:12px}
+
+/* v13: score first */
+#ev .curcard{padding:12px 14px;gap:10px}
+#ev .curhead .ti{font-size:26px}
+#ev .curhead .tile{width:52px;height:52px}
+.musicgrid{grid-template-columns:minmax(0,1fr) 270px}
+#pageBox{align-items:flex-start}
+#pageBox img{height:100%;width:auto;max-width:100%;object-fit:contain;transform-origin:0 0;transition:transform .35s ease}
+#pageBox.zoom img{max-width:none;max-height:none}
+.zoomBtn{position:absolute;top:8px;right:8px;z-index:3;background:#111c;color:#fff;border-color:transparent}
+.zoomBtn.on{background:var(--live)}
+.side .box{padding:10px 12px}
+#musicView .side{overflow:hidden}
+#musicView .side .box.now{flex:0 1 auto;max-height:58%;overflow:auto}
+#musicView .side .box.nx{flex:1 1 auto;min-height:0;overflow:auto}
+#musicView .side .box:last-child{flex:0 1 auto;min-height:0}
+#musicView .side .secs{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
+.side .inst.now{width:56px;height:56px}
+.status #spec{width:150px;height:26px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);display:block}
+.status #heard{display:flex;gap:4px;align-items:center;font-size:12px;max-width:260px;overflow:hidden;white-space:nowrap}
+.status #heard .hchip{padding:1px 6px 1px 2px;font-size:11.5px}
+.status #heard .ic.inst{width:20px;height:20px}
+.status .lock{font-size:12px;padding:2px 8px}
+.status #cap{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:980px){.musicgrid{grid-template-columns:1fr}#pageBox{min-height:62vh}.status #heard{display:none}}
+
+.pcard .thumb{width:46px;height:60px;border-radius:6px;background:var(--paper) center/cover no-repeat;border:1px solid var(--line);flex:0 0 auto}
+.pcard .play{width:44px;height:44px;border-radius:50%;padding:0;justify-content:center;flex:0 0 auto}
+.pcard .pbar{height:3px;background:var(--line);border-radius:2px;margin-top:7px;overflow:hidden;display:none}
+.pcard.playing .pbar{display:block}
+.pcard .pbar i{display:block;height:100%;width:0;background:var(--hi)}
+.pcard.playing{border-color:color-mix(in srgb,var(--hi) 55%,var(--line))}
+#dropLib{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#dropLib .dz-ic{width:48px;height:48px;border-radius:12px;background:var(--panel2);display:flex;align-items:center;justify-content:center}
+
+/* v22: score on the left, draggable divider, instruments always fit */
+#musicView.musicgrid{grid-template-columns:var(--sw,55%) 14px minmax(0,1fr);gap:0}
+#musicView #pageBox{justify-content:flex-start}
+#split{cursor:col-resize;display:flex;align-items:center;justify-content:center;touch-action:none}
+#split i{width:4px;height:56px;border-radius:3px;background:var(--line2);transition:background .15s}
+#split:hover i,#split.drag i{background:var(--hi)}
+.fitBtn{position:absolute;top:8px;right:84px;z-index:3;background:#111c;color:#fff;border-color:transparent;display:none}
+body.customW .fitBtn{display:inline-flex}
+#musicView .side{display:flex;flex-direction:column;gap:10px;min-width:0}
+#musicView .side .box.now,#musicView .side .box.nx{flex:0 0 auto;min-height:0;max-height:none;overflow:hidden}
+#musicView .side .box:last-child{flex:1 1 0;min-height:64px;overflow:auto}
+#musicView .offs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+#musicView .offs .sec.off{padding:2px 7px;align-self:auto}
+#musicView .offs .sec.off .n{font-size:12px;max-width:none}
+#musicView .side h3{margin-bottom:6px}
+#musicView .secs{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(var(--t,80px),1fr))}
+#musicView .sec{min-width:0;padding:5px 4px 4px;gap:2px;border-radius:10px}
+#musicView .sec .e,#musicView .now .sec .e,body.big #musicView .now .sec .e{height:calc(var(--t,80px)*.66)}
+#musicView .sec .e .ic.inst,#musicView .sec .e .ic.inst.real,#musicView .now .sec .e .ic.inst,#musicView .now .sec .e .ic.inst.real,body.big #musicView .now .sec .e .ic.inst,body.big #musicView .now .sec .e .ic.inst.real{width:calc(var(--t,80px)*.64);height:calc(var(--t,80px)*.64)}
+#musicView .sec .n{font-size:calc(var(--t,80px)*.15 + 2px);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#musicView .nx .sec.off{flex-direction:row;padding:3px 6px}
+#musicView .nx .sec.off .e{height:auto}
+#musicView .nx .sec.off .e .ic.inst,#musicView .nx .sec.off .e .ic.inst.real{width:calc(var(--t,80px)*.3);height:calc(var(--t,80px)*.3)}
+@media (max-width:980px){#musicView.musicgrid{grid-template-columns:1fr}#split{display:none}}
+
+/* v24: hide schedule, camera-angle hints */
+body.nosched #ev .main{grid-template-columns:minmax(0,1fr)}
+body.nosched #ev .sched{display:none}
+#btnSched.on{background:var(--hi);color:#111;border-color:transparent}
+#shotBox{flex:0 0 auto;padding:8px 12px;border-color:color-mix(in srgb,var(--hi) 35%,var(--line))}
+#shotBox h3{margin:0 0 4px}
+#shotBox .shnow{display:flex;align-items:center;gap:10px}
+#shotBox .shnow b{font-size:18px;display:block;line-height:1.15}
+#shotBox .shnow small{color:var(--dim);font-size:12.5px}
+#shotBox .shic{width:40px;height:40px;border-radius:10px;background:var(--panel2);display:grid;place-items:center;flex:0 0 auto}
+#shotBox .shnx{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:5px;flex-wrap:wrap}
+#shotBox .shnx .ic.inst{width:20px;height:20px}
+#shotBox .shnx .soon{color:var(--live);font-weight:700}
+#shotBox.soon{border-color:var(--live);box-shadow:0 0 0 3px color-mix(in srgb,var(--live) 18%,transparent)}
+</style>
+</head>
+<body data-theme="graphite">
+
+<!-- HOME -->
+<section id="home" class="screen act">
+  <header>
+    <div class="brand"><div class="logo"></div><div class="tt"><b>MS Partiturshchik</b><small>Media Stream Studio</small></div></div>
+    <select class="themeSel" title="Тема"></select>
+  </header>
+  <div class="wrap"><div class="inner">
+    <div class="hero">
+      <div style="flex:1;min-width:280px">
+        <div class="eyebrow">Суфлёр партитуры для трансляций</div>
+        <h1>Мероприятия</h1>
+        <p>Планшет слушает зал, узнаёт, что звучит, листает ноты и заранее показывает, кто вступает. Ведёт распорядок, ловит объявления и считает время до конца.</p>
+      </div>
+      <div class="row"><label class="btn" data-i="folder" title="Открыть проект, который подготовил кто-то из команды">Открыть проект<input type="file" id="impEvent" accept=".msproj,.json"></label><button id="btnDemo" data-i="play">Демо со звуком</button><button class="pri" id="evNew" data-i="plus">Новое мероприятие</button></div>
+    </div>
+    <div class="seg" id="homeTabs"><button data-tab="events" class="act">Мероприятия</button><button data-tab="pieces">Композиции</button></div>
+    <div id="tabEvents"><div class="list" id="evList"></div></div>
+    <div id="tabPieces" style="display:none">
+      <div class="drop" id="dropLib" style="margin-top:14px">
+        <div class="dz-ic" data-i="music"></div>
+        <div class="grow"><b>Загрузить песни без мероприятия</b><div class="muted" style="font-size:13px">Перетащи сюда записи (mp3, m4a, wav, видео) и ноты (PDF, фото). Пары собираются по названию: «Отче наш.m4a» + «Отче наш - ноты.pdf». ИИ сразу сам разметит такты.</div><div id="libInfo" class="muted" style="font-size:13px;margin-top:6px"></div></div>
+        <label class="btn pri" data-i="upload">Файлы<input type="file" id="fLib" multiple accept="audio/*,video/*,application/pdf,image/*,.json"></label>
+        <label class="btn" data-i="folder">Папка<input type="file" id="fLibDir" webkitdirectory multiple></label>
+      </div>
+      <div class="row" style="margin-top:10px"><input type="text" id="newName" placeholder="Или пустая композиция: название" style="flex:1;min-width:220px"><button id="btnNew" data-i="plus">Создать</button><label class="btn ghost" data-i="upload">Импорт .partitura<input type="file" id="impProj" accept=".partitura,.json"></label></div>
+      <div class="list" id="pieces"></div>
+    </div>
+  </div></div>
+  <footer><div class="logo"></div><span>Разработка: команда Media Stream Studio</span><span>·</span><a href="mailto:mediastreamstudia@gmail.com">mediastreamstudia@gmail.com</a></footer>
+</section>
+
+<!-- EVENT WIZARD -->
+<section id="evEdit" class="screen">
+  <header>
+    <button id="eeBack" class="icon ghost" data-i="back" title="Назад"></button>
+    <div class="brand"><div class="logo"></div><div class="tt"><b id="eeTitle">Новое мероприятие</b><small id="eeSub">Подготовка</small></div></div>
+    <div class="steps" id="steps">
+      <button class="step" data-step="1"><i>1</i>Мероприятие</button><span class="dash"></span>
+      <button class="step" data-step="2"><i>2</i>Распорядок</button><span class="dash"></span>
+      <button class="step" data-step="3"><i>3</i>Ноты и записи</button>
+    </div>
+    <div class="vr"></div>
+    <button id="eeExport" data-i="upload" title="Сохранить проект файлом и передать команде">Экспорт проекта</button>
+    <button class="pri" id="eeLive" data-i="play">Начать эфир</button>
+  </header>
+  <div class="wrap"><div class="inner">
+    <div class="pane" data-pane="1">
+      <div class="eyebrow">Шаг 1 из 3</div>
+      <h2>Мероприятие</h2>
+      <p class="lead">Название и дата — чтобы в день трансляции сразу найти его в списке.</p>
+      <div class="form">
+        <label class="full">Название<input type="text" id="fName" placeholder="Молодёжное общение · 65 лет Европейского объединения"></label>
+        <label>Дата<input type="date" id="fDate"></label>
+        <label>Начало<input type="time" id="fTime"></label>
+        <label class="full">Место<input type="text" id="fPlace" placeholder="Город, церковь"></label>
+      </div>
+      <div class="navbar"><span></span><button class="pri" data-go="2">Далее: распорядок<span data-i="next"></span></button></div>
+    </div>
+    <div class="pane" data-pane="2">
+      <div class="eyebrow">Шаг 2 из 3</div>
+      <h2>Распорядок мероприятия</h2>
+      <p class="lead">Загрузи фото или скан распорядка, PDF или Word — программа сама разберёт пункты. Потом проверь список.</p>
+      <div class="drop" id="dropProg">
+        <div class="big" data-i="image"></div>
+        <div class="grow">
+          <h3>Загрузить распорядок</h3>
+          <p>Перетащи файл сюда · фото (JPG, PNG), PDF, Word (.docx) или текст</p>
+          <div class="row"><label class="btn pri" data-i="upload">Выбрать файл<input type="file" id="fProg" accept="image/*,.pdf,.docx,.txt,.md,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label><button id="btnPaste" data-i="text">Ввести текстом</button></div>
+        </div>
+      </div>
+      <div class="info" id="eeInfo"></div>
+      <div class="items" id="eeItems"></div>
+      <div class="row" style="margin-top:10px"><button id="eeAdd" class="sm" data-i="plus">Пункт</button><button id="eeClear" class="sm ghost">Очистить</button></div>
+      <div class="navbar"><button data-go="1" data-i="back">Назад</button><div class="row"><button id="eeSkip" class="ghost" title="Распорядок соберётся сам из загруженных нот">Без распорядка</button><button class="pri" data-go="3">Далее: ноты и записи<span data-i="next"></span></button></div></div>
+    </div>
+    <div class="pane" data-pane="3">
+      <div class="eyebrow">Шаг 3 из 3</div>
+      <h2>Ноты и записи</h2>
+      <p class="lead">Загрузи ноты — сколько угодно песен сразу. Каждая песня сама станет пунктом распорядка. Запись к нотам — по желанию: с ней ИИ следит точнее, без неё — следит по нотам.</p>
+      <div class="drop" id="dropFiles">
+        <div class="big" data-i="music"></div>
+        <div class="grow">
+          <h3>Загрузить ноты и записи</h3>
+          <p>Перетащи файлы или целую папку · PDF, JPG, PNG, MP3, WAV, MP4</p>
+          <div class="row"><label class="btn pri" data-i="file">Файлы<input type="file" id="fFiles" multiple accept="audio/*,video/*,application/pdf,image/*,.json"></label><label class="btn" data-i="folder">Папка<input type="file" id="fDir" webkitdirectory multiple></label></div>
+        </div>
+      </div>
+      <div class="info" id="eeInfo3"></div>
+      <div class="list" id="eeMusic"></div>
+      <div class="navbar"><button data-go="2" data-i="back">Назад</button><div class="row"><button id="eeDone" data-i="check">Готово</button><button class="pri" id="eeLive2" data-i="play">Начать эфир</button></div></div>
+    </div>
+  </div></div>
+  <footer><div class="logo"></div><span>Разработка: команда Media Stream Studio</span><span>·</span><a href="mailto:mediastreamstudia@gmail.com">mediastreamstudia@gmail.com</a></footer>
+</section>
+
+<!-- PIECE PREP -->
+<section id="prep" class="screen">
+  <header>
+    <button id="prepBack" class="icon ghost" data-i="back" title="Назад"></button>
+    <div class="brand"><div class="logo"></div><div class="tt"><b id="prepTitle">Разметка</b><small>Запись, ноты и инструменты</small></div></div>
+    <label class="btn" data-i="wave">Запись<input type="file" id="fAudio" accept="audio/*,video/*"></label>
+    <label class="btn" data-i="file">Ноты<input type="file" id="fScore" accept="application/pdf,image/*" multiple></label>
+    <button id="btnAuto" class="pri" data-i="wave" title="ИИ сам находит такты и инструменты в нотах и ставит их по записи">Авто-разметка (ИИ)</button>
+    <button id="btnExport" data-i="upload">Экспорт</button>
+  </header>
+  <div id="prepInfo" class="muted" style="padding:8px 16px;font-size:13.5px"></div>
+  <div class="main">
+    <div id="prepPage"><span class="muted">Нет нот</span></div>
+    <div class="side" style="overflow:auto">
+      <div class="box">
+        <audio id="prepAudio" controls></audio>
+        <div class="row" style="margin-top:10px">
+          <button id="pgPrev" class="sm icon" data-i="back"></button><span id="pgNum" class="muted num" style="font-size:13px">стр. –</span><button id="pgNext" class="sm icon" data-i="next"></button>
+          <span class="sp"></span><button id="cuePage" class="pri sm" title="Клавиша P" data-i="file">Перелистнуть здесь</button>
+        </div>
+      </div>
+      <div class="box"><h3>Камера с этого места</h3><div class="row" id="camRow"></div></div>
+      <div class="box"><h3>Кто играет — нажимай по ходу записи</h3><div class="grid" id="secGrid"></div>
+        <div class="row" style="margin-top:10px"><input type="text" id="newSec" placeholder="Свой инструмент" style="flex:1"><button id="addSec" class="icon" data-i="plus"></button></div></div>
+      <div class="box"><h3>Метки <span id="cueCount"></span></h3><div class="cues" id="cueList"></div>
+        <div class="row" style="margin-top:10px"><button id="clrCues" class="sm ghost">Очистить</button><label class="btn sm" data-i="upload">Метки из файла<input type="file" id="impCues" accept=".json"></label></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- EVENT LIVE -->
+<section id="ev" class="screen">
+  <header>
+    <button id="evBack" class="icon ghost" data-i="back" title="Назад"></button>
+    <div class="brand"><div class="logo"></div><div class="tt"><b id="evTitle">Эфир</b><small id="evClock" class="num"></small></div></div>
+    <select id="inSel" title="Вход звука" style="max-width:190px"></select>
+    <button class="pri" id="btnListen" data-i="mic">Слушать</button>
+    <button id="btnRec" data-i="rec">Запись</button>
+    <button id="btnSpeech" data-i="speech" title="Распознавать объявления ведущего">Объявления</button>
+    <select id="lang" title="Язык ведущего"><option value="ru-RU">RU</option><option value="uk-UA">UA</option><option value="de-DE">DE</option></select>
+    <div class="vr"></div>
+    <label class="btn icon ghost" title="Проверка: звук из файла вместо микрофона" data-i="flask"><input type="file" id="fTest" accept="audio/*,video/*"></label>
+    <button id="btnSched" class="ghost" data-i="layout">Распорядок</button>
+    <button id="btnView" class="icon ghost" title="Вид: крупно / без нот" data-i="layout"></button>
+    <select class="themeSel" title="Тема"></select>
+    <button id="btnFull" class="icon ghost" title="Во весь экран" data-i="expand"></button>
+  </header>
+  <div class="main">
+    <div class="curcard">
+      <div class="curhead">
+        <div class="tile" id="cIc"></div>
+        <div style="min-width:0"><div class="ty" id="cTy"></div><div class="ti" id="cTi">—</div><div class="wh" id="cWh"></div></div>
+        <div class="camTile" id="camTile" style="display:none"><span>Камера</span><b id="camNum">—</b><small id="camNext"></small></div>
+        <div class="tm"><b id="cEl">0:00</b><div id="cPl"></div></div>
+      </div>
+      <div class="prog"><i id="cProg"></i></div>
+      <div class="musicgrid" id="musicView" style="display:none">
+        <div id="pageBox"><span class="muted">Нет нот</span><button id="btnZoom" class="sm zoomBtn" title="Крупно: только текущая строка нот">Строка</button><div id="barHL"></div><div class="pg" id="pgLbl"></div><div class="pp" id="pgProg"></div><button id="btnFitW" class="sm fitBtn" title="Вернуть ширину нот как было">↺ ширина</button></div>
+        <div id="split" title="Потяни, чтобы сделать ноты шире или уже. Двойной клик — как было"><i></i></div>
+        <div class="side">
+          <div class="box shot" id="shotBox" style="display:none"><div class="shtop"><h3>Ракурс · ИИ</h3></div><div class="shnow" id="shotNow"></div><div class="shnx" id="shotNext"></div></div>
+          <div class="box now"><h3>Сейчас играют</h3><div class="secs" id="nowSecs"></div></div>
+          <div class="box nx"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Далее</h3><div class="cd" id="cd"></div></div><div class="secs" id="nextSecs"></div></div>
+          <div class="box" style="flex:1;overflow:auto"><h3>Потом</h3><div id="later" style="font-size:13.5px"></div></div>
+        </div>
+      </div>
+      <div class="bigtext" id="textView"><div class="tile" id="tvE"></div><div class="nextup" id="tvNext"></div></div>
+    </div>
+    <div class="sched">
+      <div class="slist" id="slist"></div>
+      <div class="row" style="padding:10px;border-top:1px solid var(--line)"><button id="btnPrev" class="icon" data-i="back" title="Предыдущий"></button><button id="btnNext" class="pri" style="flex:1">Следующий пункт<span data-i="next"></span></button><button id="btnAddLive" class="icon" data-i="plus" title="Добавить пункт"></button></div>
+    </div>
+  </div>
+  <div class="status">
+    <span class="dot" id="dot" title="Слежение"></span>
+    <div class="meter" title="Уровень"><i id="meter"></i></div>
+    <span id="recLbl" class="muted num"></span>
+    <canvas id="spec" title="Звук"></canvas>
+    <div id="lock" class="lock"></div>
+    <div id="heard" title="Что слышит ИИ (примерно)"></div>
+    <span id="cap">Объявления ведущего появятся здесь</span>
+    <span class="muted num" style="font-size:12.5px">до конца <span id="etaLeft">—</span> <span id="etaEnd"></span></span>
+    <button id="btnChapters" class="sm" data-i="clock" title="Таймкоды для YouTube">Таймкоды</button>
+  </div>
+  <audio id="testAudio" style="display:none"></audio>
+</section>
+
+<dialog id="dlg"><form method="dialog"><h3 id="dlgT" style="margin-top:0"></h3><div id="dlgB"></div><div class="row" style="justify-content:flex-end;margin-top:16px" id="dlgBtns"><button value="cancel" class="ghost">Отмена</button><button value="ok" class="pri">OK</button></div></form></dialog>
+
+<script src="icons.js"></script>
+<script src="instruments.js"></script>
+<script src="tracker.js"></script>
+<script src="omr.js"></script>
+<script src="align.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

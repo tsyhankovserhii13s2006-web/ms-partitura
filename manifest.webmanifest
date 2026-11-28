@@ -1,0 +1,2 @@
+{"name":"MS Partiturshchik","short_name":"MS Partitur","description":"Суфлёр партитуры для трансляций — команда Media Stream Studio","start_url":"./","display":"standalone","orientation":"landscape","background_color":"#0c0d0f","theme_color":"#0c0d0f",
+ "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
