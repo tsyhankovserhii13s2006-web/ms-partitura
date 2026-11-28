@@ -471,7 +471,7 @@ async function scoreRef(p, info = () => {}) {
     for (let j = 0; j < fpb; j++) feat.set(v, (i * fpb + j) * T.DIM);
   });
   p.feat = feat; p.synth = true; p.audio = null;
-  p.cues = bars.map((b, i) => ({ t: +(i * BAR_SEC).toFixed(2), active: b.act.slice(), page: b.page, box: b.box, auto: true, bar: i + 1, n: b.n }));
+  p.cues = bars.map((b, i) => ({ t: +(i * BAR_SEC).toFixed(2), active: b.act.slice(), page: b.page, box: b.box, auto: true, bar: i + 1, n: b.n, bpm: b.bpm || 0 }));
   const ids = [...new Set(bars.flatMap(b => b.act))]; if (ids.length) applyScoreSecs(p, ids.concat((p.scoreSecs || []).filter(x => !ids.includes(x))));
   p.auto = { bars: bars.length, at: Date.now(), ai: [], synth: true };
   info(`«${esc(p.name)}»: ${bars.length} тактов прочитано, слежение по нотам`); return null;
@@ -1186,39 +1186,78 @@ const SHOT_IC = { cond: "cond", all: "choir", choir: "choir", solo: "solo", orch
 function shotsOf(p) {
   if (p._shotsFor === p.cues) return p._shots;
   const cues = (p.cues || []).filter(c => c.active).slice().sort((a, b) => a.t - b.t), out = [];
+  // sizes: ОП общий, СП средний, КП крупный (directing rules: alternate sizes, no КП→КП, cut on hits, dissolve on slow music)
+  const SZ = { cond: "СП", all: "ОП", orch: "ОП", choir: "СП", solo: "КП", inst: "КП" };
   if (cues.length) {
     const allIds = new Set(cues.flatMap(c => c.active)), orchAll = [...allIds].filter(x => !VOICE_IDS.has(x) && x !== "solo").length || 1;
     const dens = cues.map(c => c.n ?? c.active.length * 4), dMax = Math.max(1, ...dens), nm = id => secById(p, id).n;
+    // tempo of each bar: printed in the score, otherwise from bar spacing (4/4 assumed)
+    const bpmAt = cues.map((c, i) => c.bpm || (cues[i + 1] ? Math.min(200, Math.max(30, 240 / Math.max(0.5, cues[i + 1].t - c.t))) : 0));
+    for (let i = bpmAt.length - 1; i >= 0; i--) if (!bpmAt[i]) bpmAt[i] = bpmAt[i + 1] || bpmAt[i - 1] || 90;
+    if (!cues.some(c => c.bpm)) { const raw = bpmAt.slice(); raw.forEach((_, i) => { const w = raw.slice(Math.max(0, i - 6), i + 7).sort((x, y) => x - y); bpmAt[i] = w[w.length >> 1]; }); }
+    const dRef = dens.slice().sort((x, y) => x - y)[Math.floor(dens.length * 0.9)] || dMax;
     cues.forEach((c, i) => {
       const a = c.active, prev = i ? cues[i - 1].active : [], enter = a.filter(x => !prev.includes(x));
       const voices = a.filter(x => VOICE_IDS.has(x)), solo = a.includes("solo"), orch = a.filter(x => !VOICE_IDS.has(x) && x !== "solo");
       const hits = enter.filter(x => HIT_IDS.has(x)), tutti = orch.length >= Math.max(3, orchAll * 0.6);
       const climb = enter.length >= 4 || (dens[i] >= 0.8 * dMax && i > 0 && dens[i - 1] < 0.55 * dMax);
+      const tempoCh = i > 0 && c.bpm && cues[i - 1].bpm && Math.abs(c.bpm - cues[i - 1].bpm) / cues[i - 1].bpm > 0.12;
       let s;
       if (i === 0) s = { k: "cond", t: "Дирижёр", why: "вступление" };
-      else if (hits.length && (tutti || climb)) s = { k: "cond", t: "Дирижёр крупно", why: "удар: " + hits.map(nm).join(", ").toLowerCase() };
-      else if (climb && tutti) s = { k: "cond", t: "Дирижёр крупно", why: "кульминация" };
-      else if (solo && orch.length <= Math.max(2, orchAll * 0.4)) s = { k: "solo", t: "Солист крупно" };
+      else if (hits.length && (tutti || climb) && out[out.length - 1]?.k === "cond") s = { k: "inst", id: hits[0], t: "Крупно: " + nm(hits[0]), why: "склейка точно на удар", hit: 1 };
+      else if (hits.length && (tutti || climb)) s = { k: "cond", sz: "КП", t: "Дирижёр крупно", why: "удар: " + hits.map(nm).join(", ").toLowerCase(), hit: 1 };
+      else if (hits.length) s = { k: "inst", id: hits[0], t: "Крупно: " + nm(hits[0]), why: "склейка точно на удар", hit: 1 };
+      else if (tempoCh) s = { k: "cond", t: "Дирижёр", why: "смена темпа" };
+      else if (climb && tutti) s = { k: "cond", sz: "КП", t: "Дирижёр крупно", why: "кульминация" };
+      else if (solo && orch.length <= Math.max(2, orchAll * 0.4)) s = { k: "solo", t: "Солист крупно", why: "держать, не дёргать" };
       else if (voices.length && tutti) s = { k: "all", t: "Общий план", why: "оркестр + хор" };
       else if (voices.length && orch.length <= 2) s = { k: "choir", t: "Хор", why: voices.length < 3 && !voices.includes("choir") ? voices.map(nm).join(", ").toLowerCase() : "" };
-      else if (tutti) s = { k: "orch", t: "Весь оркестр" };
+      else if (tutti) s = { k: "orch", t: "Весь оркестр", why: "tutti" };
       else if (enter.length && enter.length <= 2 && !enter.some(x => VOICE_IDS.has(x))) s = { k: "inst", id: enter[0], t: "Крупно: " + nm(enter[0]), why: "вступает" };
       else if (voices.length) s = { k: "choir", t: "Хор" };
       else if (orch.length && orch.length <= 2) s = { k: "inst", id: orch[0], t: "Крупно: " + nm(orch[0]) };
       else s = { k: "orch", t: "Оркестр" };
-      s.at = c.t; out.push(s);
+      s.at = c.t; s.bpm = bpmAt[i]; s.soft = dens[i] < 0.3 * dRef; out.push(s);
     });
-    if (out.length > 3) Object.assign(out[out.length - 1], { k: "cond", t: "Дирижёр", why: "финал" });
+    if (out.length > 3) Object.assign(out[out.length - 1], { k: "cond", sz: "СП", t: "Дирижёр", why: "снятие, финал", hit: 0 });
   }
-  // keep each angle at least ~4 s; a conductor moment always wins
+  // edit tempo = music tempo: fast 2–4 bars, slow up to 20–30 s
+  const minHold = s => s.hit ? 1.5 : s.bpm < 70 ? 6 : s.bpm < 110 ? 4 : 2.5;
+  const maxHold = s => s.k === "solo" ? 40 : s.bpm < 70 ? 25 : s.bpm < 110 ? 15 : 8;
   const m = [];
   for (const s of out) {
-    const L = m[m.length - 1];
-    if (L && L.t === s.t && L.why === s.why) continue;
-    if (L && s.at - L.at < 4) { if (s.k === "cond" && L.k !== "cond") m[m.length - 1] = s; continue; }
+    const Lp = m[m.length - 1];
+    if (Lp && Lp.t === s.t) continue;
+    if (Lp && s.at - Lp.at < minHold(Lp)) { if ((s.k === "cond" || s.hit) && Lp.k !== "cond" && !Lp.hit) m[m.length - 1] = s; continue; }
     m.push(s);
   }
-  p._shots = m; p._shotsFor = p.cues; return m;
+  // a shot held too long gets a size change (wide <-> close of who plays)
+  const ext = [];
+  m.forEach((s, i) => {
+    ext.push(s);
+    const end = m[i + 1] ? m[i + 1].at : (cues.length ? cues[cues.length - 1].t + 4 : s.at), H = maxHold(s);
+    if (s.k === "solo" || end - s.at <= H * 1.3) return;
+    const steps = Math.floor((end - s.at) / H);
+    for (let j = 1; j < steps; j++) {
+      const at = s.at + j * (end - s.at) / steps, c = cues.reduce((b, x) => x.t <= at ? x : b, cues[0]);
+      const orch = c.active.filter(x => !VOICE_IDS.has(x) && x !== "solo"), last = ext[ext.length - 1];
+      let v;
+      if ((last.sz || SZ[last.k]) === "ОП" && orch.length) { const id = orch[(j + i) % orch.length]; v = { k: "inst", id, t: "Крупно: " + secById(p, id).n, why: "смена крупности" }; }
+      else if (c.active.some(x => VOICE_IDS.has(x)) && orch.length >= 3) v = { k: "all", t: "Общий план", why: "смена крупности" };
+      else v = { k: orch.length ? "orch" : "choir", t: orch.length ? "Весь оркестр" : "Хор", why: "смена крупности" };
+      v.at = c.t; v.bpm = s.bpm; v.soft = s.soft;
+      if (v.at - last.at >= minHold(last) && v.t !== last.t) ext.push(v);
+    }
+  });
+  // no close-up straight to another close-up: the second becomes a medium shot; cut or dissolve
+  for (let i = ext.length - 1; i > 0; i--) if (ext[i].t === ext[i - 1].t) ext.splice(i, 1);
+  ext.forEach((s, i) => {
+    s.sz = s.sz || SZ[s.k] || "СП";
+    const P = ext[i - 1];
+    if (P && P.sz === "КП" && s.sz === "КП" && s.k === "inst" && P.k !== "cond") { s.sz = "СП"; s.t = s.t.replace("Крупно: ", "Средний: "); }
+    s.tr = s.hit || (P && P.hit) ? "склейка" : i === 0 || s.bpm < 72 || s.soft ? "наплыв" : "склейка";
+  });
+  p._shots = ext; p._shotsFor = p.cues; return ext;
 }
 let shotKey = "";
 function renderShot(p, t) {
@@ -1232,8 +1271,8 @@ function renderShot(p, t) {
   const key = p.id + "|" + i + "|" + sec;
   if (key === shotKey) return; shotKey = key;
   const icn = s => Icons.inst(s.k === "inst" ? s.id : SHOT_IC[s.k], 34) || Icons.ic("music", 30);
-  $("#shotNow").innerHTML = `<div class="shic">${icn(cur)}</div><div class="grow"><b>${esc(cur.t)}</b>${cur.why ? `<small>${esc(cur.why)}</small>` : ""}</div>`;
-  $("#shotNext").innerHTML = nx ? `<span class="muted">дальше</span> ${icn(nx)} <b>${esc(nx.t)}</b>${sec != null ? ` <span class="num${sec <= 3 ? " soon" : ""}">через ${sec} с</span>` : ""}` : `<span class="muted">до конца этот ракурс</span>`;
+  $("#shotNow").innerHTML = `<div class="shic">${icn(cur)}</div><div class="grow"><b>${esc(cur.t)}</b><small><span class="sz">${cur.sz}</span> ${cur.tr}${cur.why ? " · " + esc(cur.why) : ""}</small></div>`;
+  $("#shotNext").innerHTML = nx ? `<span class="muted">дальше</span> ${icn(nx)} <b>${esc(nx.t)}</b> <span class="sz">${nx.sz}</span>${sec != null ? ` <span class="num${sec <= 3 ? " soon" : ""}">через ${sec} с</span>` : ""}` : `<span class="muted">до конца этот ракурс</span>`;
   box.classList.toggle("soon", sec != null && sec <= 3);
 }
 // the demo uses test recordings that only exist next to the app on the PC: hide it elsewhere

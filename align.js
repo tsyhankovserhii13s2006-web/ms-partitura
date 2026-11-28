@@ -117,7 +117,7 @@ const Align = (() => {
 
   // cues for the player: one per bar (page turns follow automatically)
   function cuesFrom(bars, res) {
-    return bars.map((b, i) => ({ t: +res.start[i].toFixed(2), active: b.act.slice(), page: b.page, box: b.box, auto: true, bar: i + 1, n: b.n }));
+    return bars.map((b, i) => ({ t: +res.start[i].toFixed(2), active: b.act.slice(), page: b.page, box: b.box, auto: true, bar: i + 1, n: b.n, bpm: b.bpm || 0 }));
   }
   return { audioFeatures, attachChroma, align, cuesFrom, GROUPS, HOP, P };
 })();
