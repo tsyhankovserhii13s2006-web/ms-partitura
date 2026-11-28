@@ -754,7 +754,7 @@ function setCurrent(idx, opts = {}) {
 }
 function loadItemMedia(idx, pos) {
   const it = items()[idx], p = it && it.pieceId && L.pieces[it.pieceId];
-  L.fol = p && p.feat ? (p.synth ? new T.ScoreFollower(p.feat, BAR_SEC) : new T.Follower(p.feat)) : null; if (L.fol) L.fol.reset(pos);
+  L.fol = p && p.feat ? (p.synth ? new T.ScoreFollower(p.feat, BAR_SEC, { durs: (p.cues || []).map(c => c.bpm ? 240 / c.bpm : 0) }) : new T.Follower(p.feat)) : null; if (L.fol) L.fol.reset(pos);
   L.refEnded = false; L.costEma = 0.3; lastKey = "";
   L.pageUrls = p ? (p.pages || []).map(b => blobUrl(b)) : []; L.shownPage = -1;
 }
@@ -890,8 +890,9 @@ function lockStatus() {
   const it = curItem(), p = it && it.pieceId && L.pieces[it.pieceId], ty = it && E.TYPES[it.type];
   if (!L.running) return ["off", "Пауза — нажми «Слушать»"];
   if (L.fol && !L.refEnded) {
+    if (L.fol.nb && L.fol.lost) return ["warn", "Слушаю, ищу такт по нотам…"];
     if (L.costEma < 0.3) return ["ok", (L.fol.nb ? `Иду по нотам · такт ${L.fol.cur + 1}` : "Иду по записи · " + fmt(L.fol.pos / T.FPS))];
-    return ["warn", "Слышу звук, ищу это место в записи-эталоне…"];
+    return ["warn", L.fol.nb ? "Слышу звук, сверяю с нотами…" : "Слышу звук, ищу это место в записи-эталоне…"];
   }
   if (ty && ty.music && !(p && p.feat)) return ["bad", "У этой песни нет записи-эталона — загрузи её на шаге 3, иначе ноты сами не листаются"];
   return ["idle", L.det.musicLevel() > .5 ? "Слышу музыку — сравниваю со всеми песнями…" : "Жду музыку"];

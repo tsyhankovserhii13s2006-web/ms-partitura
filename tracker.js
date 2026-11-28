@@ -136,43 +136,65 @@
 
   // ---------- follower without a recording: bar-level HMM over the score's harmony ----------
   // ref = synthetic features (each bar = barSec seconds of its chord). Same interface as Follower.
+  // v35 (tested on a phone recording of «Моисей»): key-centred chroma (a tonic chord no longer
+  // matches everything), per-bar durations from the score's tempo, confident start (~4 s of evidence),
+  // forward moves are free, jumps need sustained evidence, back jumps even more; «lost» after a long mismatch.
   class ScoreFollower {
-    constructor(ref, barSec) {
+    constructor(ref, barSec, opts = {}) {
+      this.o = Object.assign({ K: 3, tele: 1e-5, sk: 0.02, hop: 11, lam: 0.3, hold: 8, holdBack: 20, lostNeed: 8, massJ: 0.6, badN: 10 }, opts);
       this.fpb = Math.round(barSec * FPS); this.barSec = barSec; this.M = ref.length / DIM; this.nb = Math.round(this.M / this.fpb);
-      this.B = []; for (let i = 0; i < this.nb; i++) { const v = ref.subarray(i * this.fpb * DIM, i * this.fpb * DIM + 12); let z = 0; for (const x of v) z += x * x; this.B.push(z > 0.01 ? Float32Array.from(v) : null); }
-      this.K = 8; this.hop = 11; this.sk = 0.03; this.acc = new Float32Array(DIM); this.reset(0);
+      const raw = []; for (let i = 0; i < this.nb; i++) { const v = ref.subarray(i * this.fpb * DIM, i * this.fpb * DIM + 12); let z = 0; for (const x of v) z += x * x; raw.push(z > 0.01 ? Float32Array.from(v) : null); }
+      const Mn = new Float32Array(12); let c = 0; for (const v of raw) if (v) { for (let k = 0; k < 12; k++) Mn[k] += v[k]; c++; } for (let k = 0; k < 12; k++) Mn[k] /= c || 1;
+      const lam = this.o.lam;
+      this.B = raw.map(v => { if (!v) return null; const x = Float32Array.from(v, (q, k) => q - lam * Mn[k]); let z = 0; for (const q of x) z += q * q; z = Math.sqrt(z) || 1; return x.map(q => q / z); });
+      const d = this.o.durs && this.o.durs.length === this.nb && this.o.durs.every(x => x > 0) ? this.o.durs : null;
+      if (d) { const m = d.reduce((x, y) => x + y, 0) / d.length; this.rel = d.map(x => Math.max(0.4, Math.min(2.5, x / m))); } else this.rel = new Array(this.nb).fill(1);
+      this.acc = new Float32Array(DIM); this.ema = null; this.scale = barSec; this.reset(0);
     }
     reset(posFrames) {
-      this.cur = Math.max(0, Math.min(this.nb - 1, Math.floor(posFrames / this.fpb))); this.a = new Float64Array(this.nb).fill(0.5 / this.nb); this.a[this.cur] += 0.5; this.cand = -1; this.candN = 0;
-      this.acc.fill(0); this.c = 0; this.t = 0; this.tIn = 0; this.dur = this.dur || this.barSec; this.cost = 0.2; this.pos = this.cur * this.fpb; this.history = [];
+      this.cur = Math.max(0, Math.min(this.nb - 1, Math.floor(posFrames / this.fpb)));
+      this.a = new Float64Array(this.nb).fill(0.5 / this.nb); this.a[this.cur] += 0.5;
+      this.cand = -1; this.candN = 0; this.bad = 0; this.lost = true; this.conf = 0;
+      this.acc.fill(0); this.c = 0; this.t = 0; this.tIn = 0; this.cost = 0.2; this.pos = this.cur * this.fpb; this.history = [];
     }
     push(f) {
       for (let k = 0; k < DIM; k++) this.acc[k] += f[k];
-      if (++this.c >= this.hop) this.step();
-      const frac = Math.min(0.95, (this.t - this.tIn) / this.dur);
+      if (++this.c >= this.o.hop) this.step();
+      const frac = Math.min(0.95, (this.t - this.tIn) / (this.scale * this.rel[this.cur]));
       this.pos = Math.min(this.M - 1, Math.round((this.cur + frac) * this.fpb)); return this.pos;
     }
     step() {
-      const v = this.acc, h = this.hop / FPS, N = this.nb, a = this.a, sil = v[12] / this.c > 0.6; this.t += h;
-      let n = 0; for (let k = 0; k < 12; k++) n += v[k] * v[k]; n = Math.sqrt(n) || 1;
-      if (sil) { this.tIn += h; this.cost = 0.6; }  // silence: hold, do not count time
+      const o = this.o, v = this.acc, h = o.hop / FPS, N = this.nb, a = this.a, sil = v[12] / this.c > 0.6; this.t += h;
+      if (sil) { this.tIn += h; this.cost = 0.6; }
       else {
-        const b = new Float64Array(N), pa = Math.min(0.9, h / this.dur);
-        for (let i = 0; i < N; i++) { const x = a[i]; if (!x) continue; b[i] += x * (1 - pa - this.sk); if (i + 1 < N) b[i + 1] += x * pa; else b[i] += x * pa; if (i + 2 < N) b[i + 2] += x * this.sk; else b[i] += x * this.sk; }
+        // centre the live chroma by its own slow running mean (removes the key / room colour)
+        let n0 = 0; for (let k = 0; k < 12; k++) n0 += v[k] * v[k]; n0 = Math.sqrt(n0) || 1;
+        const u = new Float32Array(12); for (let k = 0; k < 12; k++) u[k] = v[k] / n0;
+        if (!this.ema) this.ema = Float32Array.from(u); else for (let k = 0; k < 12; k++) this.ema[k] = 0.97 * this.ema[k] + 0.03 * u[k];
+        let n = 0; for (let k = 0; k < 12; k++) { u[k] -= o.lam * this.ema[k]; n += u[k] * u[k]; } n = Math.sqrt(n) || 1;
+        const b = new Float64Array(N);
+        for (let i = 0; i < N; i++) { const x = a[i]; if (!x) continue; const pa = Math.min(0.9, h / (this.scale * this.rel[i])); b[i] += x * (1 - pa - o.sk); if (i + 1 < N) b[i + 1] += x * pa; else b[i] += x * pa; if (i + 2 < N) b[i + 2] += x * o.sk; else b[i] += x * o.sk; }
         let s = 0, cs0 = 0;
-        for (let i = 0; i < N; i++) { const bv = this.B[i]; let cs = 0; if (bv) { for (let k = 0; k < 12; k++) cs += bv[k] * v[k]; cs /= n; } if (i === this.cur) cs0 = cs; b[i] *= Math.exp(this.K * cs); s += b[i]; }
-        const eps = 0.004 / N; for (let i = 0; i < N; i++) a[i] = b[i] / (s || 1) * (1 - 0.004) + eps;
+        for (let i = 0; i < N; i++) { const bv = this.B[i]; let cs = 0; if (bv) { for (let k = 0; k < 12; k++) cs += bv[k] * u[k]; cs /= n; } if (i === this.cur) cs0 = cs; b[i] *= Math.exp(o.K * cs); s += b[i]; }
+        const eps = o.tele / N; for (let i = 0; i < N; i++) a[i] = b[i] / (s || 1) * (1 - o.tele) + eps;
         this.cost = Math.max(0.05, Math.min(1, 0.45 - 0.5 * cs0));
       }
       this.acc.fill(0); this.c = 0;
-      let bi = 0; for (let i = 1; i < N; i++) if (a[i] > a[bi]) bi = i;
-      if (bi === this.cur + 1) { const el = this.t - this.tIn; if (el > 0.8 && el < 8) this.dur = 0.8 * this.dur + 0.2 * el; this.tIn = this.t; this.cur = bi; this.candN = 0; }
-      else if (bi !== this.cur) { // a jump: accept it only when the same bar wins twice in a row (~1 s)
-        if (bi === this.cand || Math.abs(bi - this.cand) <= 1) this.candN++; else { this.cand = bi; this.candN = 1; }
-        if (this.candN >= 2 && (bi > this.cur || bi < this.cur - 1)) { this.cur = bi; this.tIn = this.t; this.candN = 0; }
-      } else this.candN = 0;
+      // decide on the mass of a ±1 bar window, then the best bar inside it
+      let bi = 0, bm = 0; for (let i = 0; i < N; i++) { const m = a[i] + (a[i - 1] || 0) + (a[i + 1] || 0); if (m > bm) { bm = m; bi = i; } }
+      let best = bi; for (let i = Math.max(0, bi - 1); i <= Math.min(N - 1, bi + 1); i++) if (a[i] > a[best]) best = i; bi = best; this.conf = bm;
+      if (!this.lost && bi > this.cur && bi <= this.cur + 3) {
+        const el = this.t - this.tIn; if (bi === this.cur + 1 && el > 0.8 && el < 10) this.scale = 0.85 * this.scale + 0.15 * (el / this.rel[this.cur]);
+        this.tIn = this.t; this.cur = bi; this.candN = 0;
+      } else if (bi !== this.cur && (this.lost || bi !== this.cur - 1)) {
+        if (Math.abs(bi - this.cand) <= 3) this.candN++; else { this.cand = bi; this.candN = 1; }
+        const need = this.lost ? o.lostNeed : (bi < this.cur ? o.holdBack : o.hold);
+        if (this.candN >= need && bm > (this.lost ? 0.4 : o.massJ)) { this.cur = bi; this.tIn = this.t; this.candN = 0; this.lost = false; }
+      } else { this.candN = 0; if (bm > 0.6) this.lost = false; }
+      // the current bar keeps not matching -> admit we are lost, relocate faster
+      if (!sil) { if (this.cost > 0.25) this.bad++; else this.bad = Math.max(0, this.bad - 2); if (this.bad > o.badN) { this.lost = true; this.bad = 0; } }
     }
-    speed() { return Math.max(0.4, Math.min(2.5, this.barSec / this.dur)); }
+    speed() { return Math.max(0.4, Math.min(2.5, this.barSec / this.scale)); }
   }
 
   const API = { SR, N, HOP, FPS, DIM, feature, features, Follower, ScoreFollower };
